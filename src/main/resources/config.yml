@@ -1,0 +1,21 @@
+# ItemEditor configuration
+
+# Default language for players that did not pick one (any file in plugins/ItemEditor/lang/)
+default-language: en
+
+# Allow enchantment levels above the vanilla maximum and enchants not valid for the item
+unsafe-enchantments: true
+
+# Default value of the per-player "GUI sounds" setting
+default-sounds: true
+
+# Maximum effect level a rule can have (level 1 = amplifier 0)
+max-effect-level: 255
+
+# Maximum number of effect rules per item
+max-rules-per-item: 27
+
+# Passive effects (hold / equipped): how often they are refreshed and how long each refresh lasts.
+# Night vision flickers on the client when the remaining time is under 10 seconds (200 ticks).
+passive-interval-ticks: 10
+passive-duration-ticks: 240

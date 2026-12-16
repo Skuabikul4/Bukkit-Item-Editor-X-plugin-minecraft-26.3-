@@ -1,0 +1,21 @@
+name: ItemEditor
+version: '${version}'
+main: com.skw.itemeditor.ItemEditorPlugin
+api-version: '26.3'
+description: Interactive item editor with GUI, single-text advanced editor and item effects.
+authors: [SKW]
+commands:
+  itemeditor:
+    description: Open the item editor
+    aliases: [ie, itemedit]
+    usage: /<command> [advanced|guide|lang <code>|reload]
+permissions:
+  itemeditor.use:
+    description: Use the item editor
+    default: op
+  itemeditor.effects:
+    description: Edit item effects
+    default: op
+  itemeditor.admin:
+    description: Reload and change global settings
+    default: op
