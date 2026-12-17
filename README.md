@@ -1,4 +1,4 @@
-# ItemEditor
+# ItemEditor 1.1.0
 
 Editor de items con GUI interactivo para **PaperMC 26.3 (build 277+)**, Java 25.
 
@@ -6,7 +6,7 @@ Editor de items con GUI interactivo para **PaperMC 26.3 (build 277+)**, Java 25.
 
 1. Crea un repositorio y sube el contenido de esta carpeta (incluida `.github/`).
 2. Ve a la pestaña **Actions**. El workflow `Build` se ejecuta solo en cada push.
-3. Cuando termine, descarga el artefacto `ItemEditor` (contiene `ItemEditor-1.0.0.jar`).
+3. Cuando termine, descarga el artefacto `ItemEditor` (contiene `ItemEditor-1.1.0.jar`).
 4. Pon el `.jar` en `plugins/`.
 
 Localmente: `gradle build` con JDK 25 (el jar queda en `build/libs/`).
@@ -49,19 +49,33 @@ flags: hide_enchants
 unbreakable: true
 attributes:
 attack_damage 12 add_number mainhand
-effects:
+action_effects:
 hold_main strength 2
 hit_target wither 2 duration=5 chance=50 cooldown=3
 hurt_attacker slowness 3 duration=4 chance=30
 ```
 
-Variables: `material amount name lore enchants flags unbreakable glint rarity durability maxstack custommodeldata attributes effects`.
+Variables: `material amount name lore enchants flags unbreakable glint rarity durability maxstack custommodeldata attributes action_effects` y, según el item, `color base_potion effects`.
 El botón **Guía** (y `/ie guide`) muestra todo, con las listas reales de encantamientos, efectos y atributos
 del servidor, en un cuadro que se copia con Ctrl+A / Ctrl+C (también hay una línea clicable en el chat que copia toda la guía).
 
 Colores: `&c &l`, hex `&#RRGGBB` o etiquetas MiniMessage.
 
-## Efectos
+## Novedades de la 1.1.0
+
+- **Efectos de pociones y flechas**: botón "Efectos" para pociones, pociones arrojadizas/persistentes y flechas con efecto
+  (nivel, duración, partículas) y opción para quitar los efectos de la poción base. También hay botón de **Color**
+  (pociones, flechas y armadura de cuero).
+- El sistema anterior se llama ahora **Efecto por acción**.
+- **Item frame invisible**: al editar un item frame (o glow item frame) aparece una flag especial "Invisible" en el menú de flags.
+  El marco queda invisible al colocarlo. Si se rompe el marco, el item que suelta es un marco normal.
+- **Encantamientos**: cada uno muestra el item al que suele ir (espada de hierro, arco, ballesta, botella de XP, escudo, pechera...),
+  la lista de items donde se puede aplicar según el servidor y una descripción de lo que hace.
+- Descripciones más claras en todos los botones, y descripciones de efectos, atributos y flags.
+- Editor avanzado: nuevas variables `color`, `base_potion` y `effects` (pociones/flechas), `flags: invisible` (item frames).
+  **Cambio:** las reglas por acción pasan de `effects:` a `action_effects:`.
+
+## Efecto por acción
 
 Cada regla guarda: activador, efecto, nivel, duración, probabilidad, enfriamiento y partículas.
 
