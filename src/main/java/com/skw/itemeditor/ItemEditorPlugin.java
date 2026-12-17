@@ -25,6 +25,7 @@ public final class ItemEditorPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
         getServer().getPluginManager().registerEvents(engine, this);
+        getServer().getPluginManager().registerEvents(new ItemFrameSupport(this), this);
 
         ItemEditorCommand cmd = new ItemEditorCommand(this);
         PluginCommand pc = getCommand("itemeditor");

@@ -1,8 +1,10 @@
 package com.skw.itemeditor.gui;
 
+import com.skw.itemeditor.ItemFrameSupport;
 import com.skw.itemeditor.Util;
 import com.skw.itemeditor.effects.RuleStore;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -12,6 +14,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.inventory.meta.components.CustomModelDataComponent;
 
 import java.util.ArrayList;
@@ -60,8 +64,9 @@ public final class MainMenu extends Menu {
         set(13, btn(Material.IRON_SWORD, "main.attributes",
                 "value", meta.hasAttributeModifiers() && meta.getAttributeModifiers() != null
                         ? meta.getAttributeModifiers().size() : 0));
-        set(14, btn(Material.POTION, "main.effects", "value", RuleStore.read(meta).size()));
-        set(15, btn(Material.WHITE_BANNER, "main.flags", "value", meta.getItemFlags().size()));
+        set(14, btn(Material.BLAZE_ROD, "main.actions", "value", RuleStore.read(meta).size()));
+        int flagCount = meta.getItemFlags().size() + (ItemFrameSupport.isInvisible(meta) ? 1 : 0);
+        set(15, btn(Material.WHITE_BANNER, "main.flags", "value", flagCount));
         set(16, btn(Material.GRASS_BLOCK, "main.material", "value", Util.pretty(it.getType().name())));
 
         set(19, btn(Material.HOPPER, "main.amount", "value", it.getAmount(), "max", it.getMaxStackSize()));
@@ -95,6 +100,16 @@ public final class MainMenu extends Menu {
         set(31, btn(Material.COMMAND_BLOCK, "main.advanced"));
         set(32, btn(Material.BOOK, "main.guide"));
 
+        // buttons that only exist for some kinds of items
+        if (meta instanceof PotionMeta pm) {
+            set(37, btn(Material.POTION, "main.effects", "value", pm.getCustomEffects().size()));
+            set(38, btn(Material.CAULDRON, "main.color",
+                    "value", pm.hasColor() && pm.getColor() != null ? "#" + Util.hex(pm.getColor()) : t("state.default")));
+        } else if (meta instanceof LeatherArmorMeta lm) {
+            Color c = lm.getColor();
+            set(38, btn(Material.CAULDRON, "main.color", "value", c == null ? t("state.default") : "#" + Util.hex(c)));
+        }
+
         set(49, Util.icon(Material.BARRIER, t("gui.close"), l("gui.close-lore")));
         set(53, btn(Material.COMPARATOR, "main.settings"));
     }
@@ -124,6 +139,31 @@ public final class MainMenu extends Menu {
             case 11 -> new LoreMenu(ctx).openLater();
             case 12 -> new EnchantMenu(ctx).openLater();
             case 13 -> new AttributesMenu(ctx).openLater();
+            case 37 -> {
+                if (meta instanceof PotionMeta) new PotionEffectsMenu(ctx).openLater();
+            }
+            case 38 -> {
+                if (!(meta instanceof PotionMeta) && !(meta instanceof LeatherArmorMeta)) return;
+                if (ct.isRightClick()) {
+                    ctx.edit(m -> {
+                        if (m instanceof PotionMeta pm) pm.setColor(null);
+                        else if (m instanceof LeatherArmorMeta lm) lm.setColor(null);
+                    });
+                    refresh();
+                } else {
+                    askHere("prompt.color", "", text -> {
+                        Color c = Util.parseColor(text);
+                        if (c == null) {
+                            player.sendMessage(t("msg.invalid-color", "value", text));
+                            return;
+                        }
+                        ctx.edit(m -> {
+                            if (m instanceof PotionMeta pm) pm.setColor(c);
+                            else if (m instanceof LeatherArmorMeta lm) lm.setColor(c);
+                        });
+                    });
+                }
+            }
             case 14 -> {
                 if (!player.hasPermission("itemeditor.effects")) {
                     player.sendMessage(t("msg.no-permission"));

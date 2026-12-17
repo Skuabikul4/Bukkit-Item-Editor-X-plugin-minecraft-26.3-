@@ -92,6 +92,15 @@ public final class Util {
         return s.startsWith("minecraft:") ? s.substring("minecraft:".length()) : s;
     }
 
+    /** Item name translated by the client, so each player sees it in their own game language. */
+    public static Component itemName(Material m) {
+        try {
+            return Component.translatable(m.translationKey());
+        } catch (Exception ex) {
+            return Component.text(pretty(m.name()));
+        }
+    }
+
     public static String seconds(int ticks) {
         if (ticks % 20 == 0) return String.valueOf(ticks / 20);
         return String.format(Locale.ROOT, "%.2f", ticks / 20.0);
@@ -121,6 +130,18 @@ public final class Util {
             case "false", "no", "off", "0" -> { return Boolean.FALSE; }
             default -> { return null; }
         }
+    }
+
+    /** "FF8800" or "#FF8800" -> Color; null when invalid. */
+    public static Color parseColor(String s) {
+        String h = s.trim();
+        if (h.startsWith("#")) h = h.substring(1);
+        if (!h.matches("[0-9a-fA-F]{6}")) return null;
+        return Color.fromRGB(Integer.parseInt(h, 16));
+    }
+
+    public static String hex(Color c) {
+        return String.format(Locale.ROOT, "%06X", c.asRGB());
     }
 
     public static int clamp(int v, int min, int max) {

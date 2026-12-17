@@ -1,6 +1,7 @@
 package com.skw.itemeditor.gui;
 
 import com.skw.itemeditor.Util;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Registry;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
@@ -9,6 +10,7 @@ import org.bukkit.potion.PotionEffectType;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -34,8 +36,14 @@ public final class EffectPickerMenu extends PagedMenu {
     @Override
     protected ItemStack iconAt(int i) {
         PotionEffectType type = all.get(i);
-        return Util.potionIcon(type, t("effects.picker.title", "name", Util.pretty(Util.keyOf(type))),
-                l("effects.picker.lore"));
+        List<Component> lore = new ArrayList<>();
+        Component desc = plugin.lang().opt(player, "effect.desc." + Util.shortKey(type).toLowerCase(Locale.ROOT));
+        if (desc != null) {
+            lore.add(desc);
+            lore.add(Component.empty());
+        }
+        lore.addAll(l("effects.picker.lore"));
+        return Util.potionIcon(type, t("effects.picker.title", "name", Util.pretty(Util.keyOf(type))), lore);
     }
 
     @Override

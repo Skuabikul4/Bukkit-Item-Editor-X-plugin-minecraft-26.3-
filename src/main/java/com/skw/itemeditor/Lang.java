@@ -145,6 +145,12 @@ public final class Lang {
         return r.toArray(new TagResolver[0]);
     }
 
+    /** Component for an optional key, or null when the language files do not define it. */
+    public Component opt(CommandSender s, String key) {
+        String v = rawString(code(s), key);
+        return v == null ? null : MM.deserialize(v);
+    }
+
     public Component c(CommandSender s, String key, Object... kv) {
         return MM.deserialize(raw(s, key), resolvers(kv));
     }

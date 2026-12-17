@@ -4,6 +4,7 @@ import com.skw.itemeditor.effects.EffectRule;
 import com.skw.itemeditor.effects.RuleStore;
 import com.skw.itemeditor.effects.Trigger;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -18,7 +19,10 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.inventory.meta.components.CustomModelDataComponent;
+import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 import java.util.ArrayList;
@@ -45,7 +49,8 @@ public final class ItemScript {
 
     public static final List<String> KEYS = List.of(
             "material", "amount", "name", "lore", "enchants", "flags", "unbreakable", "glint",
-            "rarity", "durability", "maxstack", "custommodeldata", "attributes", "effects");
+            "rarity", "durability", "maxstack", "custommodeldata", "color", "base_potion", "effects",
+            "attributes", "action_effects");
 
     private static final Pattern KEYLINE = Pattern.compile("^\\s*([A-Za-z_]+)\\s*:(.*)$");
 
@@ -80,6 +85,9 @@ public final class ItemScript {
 
         List<String> flags = new ArrayList<>();
         if (meta != null) for (ItemFlag f : meta.getItemFlags()) flags.add(f.name().toLowerCase(Locale.ROOT));
+        if (meta != null && ItemFrameSupport.appliesTo(item.getType()) && ItemFrameSupport.isInvisible(meta)) {
+            flags.add("invisible");
+        }
         sb.append("flags: ").append(String.join(", ", flags)).append('\n');
 
         sb.append("unbreakable: ").append(meta != null && meta.isUnbreakable()).append('\n');
@@ -107,6 +115,20 @@ public final class ItemScript {
         }
         sb.append("custommodeldata: ").append(String.join(", ", cmd)).append('\n');
 
+        if (meta instanceof PotionMeta pm) {
+            sb.append("color: ").append(pm.hasColor() && pm.getColor() != null ? Util.hex(pm.getColor()) : "").append('\n');
+            sb.append("base_potion: ").append(pm.hasBasePotionType() && pm.getBasePotionType() != null
+                    ? Util.shortKey(pm.getBasePotionType()) : "").append('\n');
+            sb.append("effects:\n");
+            for (PotionEffect pe : pm.getCustomEffects()) {
+                sb.append(Util.shortKey(pe.getType())).append(' ').append(pe.getAmplifier() + 1)
+                        .append(" duration=").append(Util.seconds(pe.getDuration()))
+                        .append(" particles=").append(pe.hasParticles()).append('\n');
+            }
+        } else if (meta instanceof LeatherArmorMeta lm) {
+            sb.append("color: ").append(lm.getColor() == null ? "" : Util.hex(lm.getColor())).append('\n');
+        }
+
         sb.append("attributes:\n");
         if (meta != null) {
             for (Attribute a : Registry.ATTRIBUTE) {
@@ -118,7 +140,7 @@ public final class ItemScript {
             }
         }
 
-        sb.append("effects:\n");
+        sb.append("action_effects:\n");
         for (EffectRule r : RuleStore.read(item)) {
             sb.append(r.trigger.key()).append(' ').append(r.effectKey.replace("minecraft:", ""))
                     .append(' ').append(r.amplifier + 1)
@@ -281,11 +303,17 @@ public final class ItemScript {
             }
         }
 
-        // ---- flags
+        // ---- flags (plus the special "invisible" flag of item frames)
         if (blocks.containsKey("flags")) {
             meta.removeItemFlags(ItemFlag.values());
+            ItemFrameSupport.setInvisible(meta, false);
             for (String s : entries(blocks.get("flags"), true)) {
                 for (String tok : s.split("\\s+")) {
+                    if (tok.equalsIgnoreCase("invisible")) {
+                        if (ItemFrameSupport.appliesTo(work.getType())) ItemFrameSupport.setInvisible(meta, true);
+                        else errors.add(L.c(p, "err.invisible"));
+                        continue;
+                    }
                     ItemFlag f = parseFlag(tok);
                     if (f == null) errors.add(L.c(p, "err.flag", "value", tok));
                     else meta.addItemFlags(f);
@@ -376,6 +404,51 @@ public final class ItemScript {
             }
         }
 
+        // ---- colour (potions, tipped arrows, leather armor)
+        if (blocks.containsKey("color")) {
+            String v = first(blocks.get("color"));
+            Color c = v.isEmpty() ? null : Util.parseColor(v);
+            if (!v.isEmpty() && c == null) {
+                errors.add(L.c(p, "err.color", "value", v));
+            } else if (meta instanceof PotionMeta pm) {
+                pm.setColor(c);
+            } else if (meta instanceof LeatherArmorMeta lm) {
+                lm.setColor(c);
+            } else if (!v.isEmpty()) {
+                errors.add(L.c(p, "err.no-color"));
+            }
+        }
+
+        // ---- base potion type: it can only be cleared or kept
+        if (blocks.containsKey("base_potion")) {
+            String v = first(blocks.get("base_potion"));
+            if (meta instanceof PotionMeta pm) {
+                String cur = pm.hasBasePotionType() && pm.getBasePotionType() != null
+                        ? Util.shortKey(pm.getBasePotionType()) : "";
+                if (v.isEmpty()) pm.setBasePotionType(null);
+                else if (!v.equalsIgnoreCase(cur) && !v.equalsIgnoreCase("minecraft:" + cur)) {
+                    errors.add(L.c(p, "err.base-potion", "value", v));
+                }
+            } else if (!v.isEmpty()) {
+                errors.add(L.c(p, "err.no-potion"));
+            }
+        }
+
+        // ---- potion effects (what the potion / arrow gives)
+        if (blocks.containsKey("effects")) {
+            List<String> lines = entries(blocks.get("effects"), false);
+            if (meta instanceof PotionMeta pm) {
+                pm.clearCustomEffects();
+                int maxLevel = plugin.getConfig().getInt("max-effect-level", 255);
+                for (String line : lines) {
+                    PotionEffect pe = parsePotionEffect(plugin, p, line, maxLevel, errors);
+                    if (pe != null) pm.addCustomEffect(pe, true);
+                }
+            } else if (!lines.isEmpty()) {
+                errors.add(L.c(p, "err.no-potion"));
+            }
+        }
+
         // ---- attributes
         if (blocks.containsKey("attributes")) {
             for (Attribute a : Registry.ATTRIBUTE) AttributeHelper.strip(plugin, meta, a);
@@ -417,9 +490,9 @@ public final class ItemScript {
             }
         }
 
-        // ---- effects
-        if (blocks.containsKey("effects")) {
-            List<String> lines = entries(blocks.get("effects"), false);
+        // ---- effects triggered by actions (hit, hold, wear, interact...)
+        if (blocks.containsKey("action_effects")) {
+            List<String> lines = entries(blocks.get("action_effects"), false);
             if (!lines.isEmpty() && !p.hasPermission("itemeditor.effects")) {
                 errors.add(L.c(p, "err.effects-permission"));
             } else {
@@ -452,6 +525,51 @@ public final class ItemScript {
             }
         }
         return null;
+    }
+
+    private static PotionEffect parsePotionEffect(ItemEditorPlugin plugin, Player p, String line, int maxLevel,
+                                                  List<Component> errors) {
+        Lang L = plugin.lang();
+        String[] t = line.trim().split("\\s+");
+        NamespacedKey k = nk(t[0]);
+        PotionEffectType type = k == null ? null : Registry.EFFECT.get(k);
+        if (type == null) {
+            errors.add(L.c(p, "err.effect", "value", t[0]));
+            return null;
+        }
+        int amp = 0;
+        int dur = 600;
+        boolean particles = true;
+        int idx = 1;
+        if (t.length > 1 && !t[1].contains("=")) {
+            Integer lv = Util.parseInt(t[1]);
+            if (lv == null) {
+                errors.add(L.c(p, "err.number", "field", "level", "value", t[1]));
+                return null;
+            }
+            amp = Util.clamp(lv, 1, Math.max(1, maxLevel)) - 1;
+            idx = 2;
+        }
+        for (; idx < t.length; idx++) {
+            String[] kv = t[idx].split("=", 2);
+            if (kv.length < 2) {
+                errors.add(L.c(p, "err.effect-extra", "value", t[idx]));
+                continue;
+            }
+            String name = kv[0].toLowerCase(Locale.ROOT);
+            if (name.equals("duration")) {
+                Double d = Util.parseDouble(kv[1]);
+                if (d == null || d <= 0) errors.add(L.c(p, "err.number", "field", name, "value", kv[1]));
+                else dur = (int) Math.max(1, Math.min(1_728_000L, Math.round(d * 20.0)));
+            } else if (name.equals("particles")) {
+                Boolean b = Util.parseBool(kv[1]);
+                if (b == null) errors.add(L.c(p, "err.bool", "field", name, "value", kv[1]));
+                else particles = b;
+            } else {
+                errors.add(L.c(p, "err.effect-extra", "value", t[idx]));
+            }
+        }
+        return new PotionEffect(type, dur, amp, false, particles, true);
     }
 
     private static EffectRule parseRule(ItemEditorPlugin plugin, Player p, String line, int maxLevel,

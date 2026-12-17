@@ -2,6 +2,7 @@ package com.skw.itemeditor.gui;
 
 import com.skw.itemeditor.AttributeHelper;
 import com.skw.itemeditor.Util;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.Registry;
 import org.bukkit.attribute.Attribute;
@@ -15,6 +16,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * One modifier per attribute. Left/right: +1/-1, shift: +-0.1, middle: remove,
@@ -45,14 +47,21 @@ public final class AttributesMenu extends PagedMenu {
         Attribute a = all.get(i);
         AttributeModifier m = current(a);
         String name = Util.pretty(Util.keyOf(a));
-        if (m == null) {
-            return Util.icon(Material.STICK, t("attr.entry.title", "name", name),
-                    l("attr.entry.lore-empty"));
+        List<Component> lore = new ArrayList<>();
+        Component desc = plugin.lang().opt(player, "attr.desc." + Util.shortKey(a).toLowerCase(Locale.ROOT));
+        if (desc != null) {
+            lore.add(desc);
+            lore.add(Component.empty());
         }
-        return Util.icon(Material.DIAMOND_SWORD, t("attr.entry.title", "name", name),
-                l("attr.entry.lore", "amount", AttributeHelper.num(m.getAmount()),
-                        "op", t("op." + Util.opName(m.getOperation())),
-                        "slot", t("slot." + Util.slotName(m.getSlotGroup()))));
+        if (m == null) {
+            lore.addAll(l("attr.entry.lore-empty"));
+            return Util.icon(Material.STICK, t("attr.entry.title", "name", name), lore);
+        }
+        lore.addAll(l("attr.entry.lore", "amount", AttributeHelper.num(m.getAmount()),
+                "op", t("op." + Util.opName(m.getOperation())),
+                "slot", t("slot." + Util.slotName(m.getSlotGroup()))));
+        return Util.icon(Material.DIAMOND_SWORD, t("attr.entry.title-on", "name", name,
+                "amount", AttributeHelper.num(m.getAmount())), lore);
     }
 
     private void apply(Attribute a, double amount, AttributeModifier.Operation op, EquipmentSlotGroup slot) {

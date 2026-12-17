@@ -16,7 +16,7 @@ public final class EffectsMenu extends PagedMenu {
     private List<EffectRule> rules = new ArrayList<>();
 
     public EffectsMenu(EditContext ctx) {
-        super(ctx, ctx.plugin.lang().c(ctx.player, "menu.effects.title"));
+        super(ctx, ctx.plugin.lang().c(ctx.player, "menu.actions.title"));
     }
 
     @Override
